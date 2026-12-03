@@ -1,0 +1,5 @@
+Flask
+deep-translator
+gTTS
+gunicorn
+psycopg2-binary

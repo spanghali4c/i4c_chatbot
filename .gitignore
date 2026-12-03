@@ -1,6 +1,7 @@
 venv/
 .venv/
 __pycache__/
+*.pyc
 feedback.db
 tts_cache/
 .env

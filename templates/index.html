@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>I4C Citizen Feedback Portal</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="official-header">
+        <img src="{{ url_for('static', filename='i4c-header.jpeg') }}"
+             alt="Indian Cybercrime Coordination Centre">
+    </div>
+
+    <div class="tricolor"><span></span><span></span><span></span></div>
+
+    <header class="topbar">
+        <div class="brand">
+            <div class="logo">I4C</div>
+            <div>
+                <h1 data-i18n="title"></h1>
+                <p data-i18n="subtitle"></p>
+            </div>
+        </div>
+        <div class="lang">
+            <span id="langStatus" class="lang-status"></span>
+            <select id="langSelect" aria-label="Select language"></select>
+        </div>
+    </header>
+
+    <div class="subbar">
+        <button id="toggleBtn" class="bubble"></button>
+        <div class="helpline-inline" data-i18n="helpline"></div>
+    </div>
+
+    <div class="layout">
+        <main>
+            <!-- DASHBOARD (View Analysis) -->
+            <section id="page-home" class="page">
+                <h2 data-i18n="home_title"></h2>
+                <div id="sampleNote" class="note" data-i18n="sample_note"></div>
+
+                <div class="cards">
+                    <div class="card"><div class="num" id="cardTotal">0</div><div data-i18n="card_total"></div></div>
+                    <div class="card"><div class="num" id="cardRec">0%</div><div data-i18n="card_rec"></div></div>
+                    <div class="card"><div class="num" id="cardFast">0%</div><div data-i18n="card_fast"></div></div>
+                </div>
+
+                <div class="panel">
+                    <h3 data-i18n="chart_state"></h3>
+                    <div class="chart-box"><canvas id="stateChart"></canvas></div>
+                </div>
+                <div class="panel">
+                    <h3 data-i18n="chart_type"></h3>
+                    <div class="chart-box small"><canvas id="typeChart"></canvas></div>
+                </div>
+
+                <!-- one chart per multiple-choice question is created here by script.js -->
+                <div id="extraCharts"></div>
+
+                <div class="panel">
+                    <h3 data-i18n="yn_title"></h3>
+                    <div class="chart-box big"><canvas id="ynChart"></canvas></div>
+                </div>
+
+                <div class="panel">
+                    <h3 data-i18n="table_title"></h3>
+                    <div class="table-wrap">
+                        <table class="people">
+                            <thead><tr id="peopleHead"></tr></thead>
+                            <tbody id="peopleBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CHATBOT (opens first) -->
+            <section id="page-chat" class="page active">
+                <div class="chat-container">
+                    <div class="chat-header">
+                        <span data-i18n="chat_title"></span>
+                        <button id="restartBtn" data-i18n="restart"></button>
+                    </div>
+                    <div class="warn" data-i18n="warn"></div>
+                    <div class="chat-box" id="chatBox"></div>
+                    <div class="input-area">
+                        <input type="text" id="userInput" disabled>
+                        <button id="sendBtn" disabled data-i18n="send"></button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <footer data-i18n="footer"></footer>
+
+    <!-- VOICE ASSISTANT POPUP (transparent background + robot) -->
+    <div id="voiceOverlay" class="va" aria-hidden="true">
+        <button id="vaClose" class="va-close" aria-label="Close">✕</button>
+
+        <div class="va-stage">
+            <div class="va-orb"></div>
+            <div class="va-ring r1"></div>
+            <div class="va-ring r2"></div>
+
+            <svg class="va-robot" viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="rbHead" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#ffffff"/>
+                        <stop offset="1" stop-color="#cfdcf2"/>
+                    </linearGradient>
+                    <linearGradient id="rbBody" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#e6eefb"/>
+                        <stop offset="1" stop-color="#a9bde0"/>
+                    </linearGradient>
+                </defs>
+                <line x1="100" y1="12" x2="100" y2="34" stroke="#8fa6cf" stroke-width="5" stroke-linecap="round"/>
+                <circle class="ant" cx="100" cy="10" r="7" fill="#ff9933"/>
+                <rect x="55" y="146" width="90" height="58" rx="26" fill="url(#rbBody)" stroke="#8fa6cf" stroke-width="3"/>
+                <circle cx="100" cy="175" r="9" fill="#1a3c6e"/>
+                <circle cx="100" cy="175" r="4" fill="#5ee7ff"/>
+                <circle cx="22" cy="88" r="11" fill="#8fa6cf"/>
+                <circle cx="178" cy="88" r="11" fill="#8fa6cf"/>
+                <rect x="30" y="32" width="140" height="116" rx="42" fill="url(#rbHead)" stroke="#8fa6cf" stroke-width="3"/>
+                <rect x="45" y="56" width="110" height="64" rx="30" fill="#0b1d3a"/>
+                <ellipse class="eye" cx="78" cy="86" rx="10" ry="13" fill="#5ee7ff"/>
+                <ellipse class="eye" cx="122" cy="86" rx="10" ry="13" fill="#5ee7ff"/>
+                <path class="mouth" d="M86 106 Q100 116 114 106" fill="none" stroke="#5ee7ff" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+        </div>
+
+        <div class="va-mic" id="vaMic">🎤</div>
+        <div id="vaCaption" class="va-caption"></div>
+        <div id="vaHeard" class="va-heard"></div>
+        <div id="vaRef" class="va-ref"></div>
+        <div id="vaChips" class="va-chips"></div>
+    </div>
+
+    <script>
+    /* shows any JavaScript error as a red box at the bottom of the page */
+    window.__fatal = function (msg) {
+        var b = document.getElementById("fatalErr");
+        if (!b) {
+            b = document.createElement("pre"); b.id = "fatalErr";
+            b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:2000;margin:0;padding:10px 14px;" +
+                "background:#fff0f0;color:#a00;border-top:3px solid #c0392b;font:13px/1.4 Consolas,monospace;white-space:pre-wrap";
+            document.body.appendChild(b);
+        }
+        b.textContent = "JavaScript error: " + msg;
+    };
+    window.addEventListener("error", function (e) {
+        window.__fatal(e.message + (e.filename ? "\n" + e.filename.split("/").pop() + ":" + e.lineno : ""));
+    });
+    </script>
+    <script src="{{ url_for('static', filename='data.js') }}"></script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
