@@ -158,7 +158,6 @@ def tts_code(lang):
 # ---------- database (PostgreSQL) ----------
 @contextmanager
 def get_db():
-    """Opens a connection, gives a cursor that returns dict-like rows, commits and closes."""
     conn = psycopg2.connect(DATABASE_URL)
     try:
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
@@ -167,6 +166,24 @@ def get_db():
     finally:
         conn.close()
 
+
+def rows(c, sql):
+    c.execute(sql)
+    return c.fetchall()
+
+
+def scalar(c, sql):
+    c.execute(sql)
+    return list(c.fetchone().values())[0]
+
+
+def init_db():
+    with get_db() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS feedback (
+            id SERIAL PRIMARY KEY, created_at TEXT, mode TEXT, lang TEXT,
+            name TEXT, state TEXT, fraud_type TEXT, incident_time TEXT,
+            details TEXT, reported TEXT, hours_to_report TEXT,
+            recovered TEXT, extra TEXT)""")
 
 def rows(c, sql):
     c.execute(sql)
@@ -305,8 +322,8 @@ def submit():
              reported, hours, recovered,
              json.dumps(extra, ensure_ascii=False)))
         new_id = c.fetchone()["id"]
-    ref = "I4C-{}-{:06d}".format(now.year, new_id)
-    return jsonify(ok=True, id=new_id, ref=ref)
+        ref = "I4C-{}-{:06d}".format(now.year, new_id)
+        return jsonify(ok=True, id=new_id, ref=ref)
 
 
 @app.route("/api/stats")
@@ -324,7 +341,6 @@ def stats():
         rec_all = scalar(c, "SELECT COUNT(*) FROM feedback WHERE recovered IN ('yes','partial','no','pending')")
         rep = scalar(c, "SELECT COUNT(*) FROM feedback WHERE reported='yes'")
         fast = scalar(c, "SELECT COUNT(*) FROM feedback WHERE hours_to_report='within_1h'")
-
         counts = {k: Counter() for k in COUNT_KEYS}
         out_rows = []
         for r in rows(c, """SELECT id, created_at, name, state, fraud_type, incident_time, details,
