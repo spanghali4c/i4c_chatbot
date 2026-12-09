@@ -172,22 +172,3 @@ footer { text-align: center; font-size: 12px; color: #666; padding: 12px; border
     main { padding: 14px; }
     .va-caption { font-size: 18px; }
 }
-.modal-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.modal-logo { max-height: 52px; max-width: 60%; }
-.modal-top select { padding: 6px 10px; border: 1px solid #1a3c6e; border-radius: 6px; color: #1a3c6e; }
-.consent-row { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; font-size: 14px; }
-.consent-row input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
-.notice-box.distress { background: #fdecea; border-left-color: #c0392b; }
-.help-btn { background: #c0392b; }
-.help-btn:hover { background: #a93226; }
-.bubble:disabled { opacity: .5; cursor: not-allowed; }
-/* ---------- NOTICE / HELP POPUP ---------- */
-.modal-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.modal-logo { max-height: 52px; max-width: 60%; }
-.modal-top select { padding: 6px 10px; border: 1px solid #1a3c6e; border-radius: 6px; color: #1a3c6e; }
-.consent-row { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; font-size: 14px; }
-.consent-row input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
-.notice-box.distress { background: #fdecea; border-left-color: #c0392b; }
-.help-btn { background: #c0392b; }
-.help-btn:hover { background: #a93226; }
-.bubble:disabled { opacity: .5; cursor: not-allowed; }

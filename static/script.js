@@ -57,8 +57,6 @@ const $ = id => document.getElementById(id);
 const chatBox = $("chatBox"), input = $("userInput"), sendBtn = $("sendBtn");
 let lang = "en", mode = null, step = -1, answers = {}, currentPage = "chat";
 let statsData = null, chartState = null, chartType = null, chartYN = null;
-let aiOn = false, busy = false;                        // AI available / waiting for the AI
-let noticeOpen = false, noticeKind = "start", consentGiven = false, consentAt = null;
 const extraCharts = {};
 const STATE_TR = {};                                   // translated state names for new languages
 const loaded = new Set(LC);                            // languages whose texts are ready
@@ -71,7 +69,7 @@ const tx = o => (o && (o[lang] || o.en)) || "";        // text of a {en,hi,...} 
 const isSame = o => LC.every(c => o[c] === o.en);      // e.g. "WhatsApp", "UPI", digits: never translated
 function textObjs() {
   const s = new Set();
-  [FRAUD, YESNO, [NA], PLATFORM, AMOUNT, PAYMENT, HOURS, RECOVER, EASE, SAT, [OTHER], ...NEW_OPT_LISTS]
+  [FRAUD, YESNO, [NA], PLATFORM, AMOUNT, PAYMENT, HOURS, RECOVER, EASE, SAT, [OTHER]]
     .forEach(a => a.forEach(o => s.add(o)));
   Object.values(QDEF).forEach(q => s.add(q.q));
   Object.values(LBL).forEach(o => s.add(o));
@@ -91,36 +89,38 @@ function applyTranslation(code, map) {
   Object.keys(I18N.en).forEach(k => { I18N[code][k] = map[I18N.en[k]] || I18N.en[k]; });
   STATE_TR[code] = Object.fromEntries(STATES.map(s => [s[0], map[s[0]] || s[0]]));
 }
-/* ---------- 3b. LANGUAGE BRIDGE: translate user input → English ---------- */
-const EN_CACHE = (() => {
-  try { return JSON.parse(localStorage.getItem("i4c_en_v1") || "{}"); }
-  catch (e) { return {}; }
-})();
-function saveEnCache() {
-  try { localStorage.setItem("i4c_en_v1", JSON.stringify(EN_CACHE)); } catch (e) { /* ignore */ }
-}
-async function translateToEnglish(text) {
-  if (!text || lang === "en") return text;
-  const key = lang + "|" + text;
-  if (EN_CACHE[key] !== undefined) return EN_CACHE[key];
-  try {
-    const r = await fetch("/api/to_english", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({lang, text})
-    });
-    const j = await r.json();
-    if (j.ok && typeof j.english === "string" && j.english) {
-      EN_CACHE[key] = j.english;
-      saveEnCache();
-      return j.english;
-    }
-  } catch (e) { /* fall through to original */ }
-  return text;
-}
 /* returns true = ready, "partial" = English shown (will retry next time), false = failed */
+// async function ensureLang(code) {
+//   if (loaded.has(code)) return true;
+//   const key = "i4c_tr_v2_" + code;                     // v2: ignores old English-fallback caches
+//   try {
+//     const c = localStorage.getItem(key);
+//     if (c) { applyTranslation(code, JSON.parse(c)); loaded.add(code); return true; }
+//   } catch (e) { /* ignore */ }
+//   try {
+//     const texts = englishTexts();
+//     const r = await fetch("/api/translate", {
+//       method: "POST", headers: {"Content-Type": "application/json"},
+//       body: JSON.stringify({lang: code, texts})
+//     });
+//     if (!r.ok) throw new Error("translate API error");
+//     const j = await r.json();
+//     if (!j.ok) throw new Error(j.error || "translate failed");
+//     const map = Object.fromEntries(texts.map((t, i) => [t, j.texts[i]]));
+//     applyTranslation(code, map);
+//     if (j.partial) return "partial";                   // English shown; translation is retried next time
+//     loaded.add(code);
+//     try { localStorage.setItem(key, JSON.stringify(map)); } catch (e) { /* ignore */ }
+//     return true;
+//   } catch (e) {
+//     console.warn("Translation failed for", code);
+//     return false;
+//   }
+// }
+
 async function ensureLang(code) {
   if (loaded.has(code)) return true;
-  const key = "i4c_tr_v5_" + code;                     // new key = old cached translations are ignored
+  const key = "i4c_tr_v3_" + code;
   try {
     const c = localStorage.getItem(key);
     if (c) { applyTranslation(code, JSON.parse(c)); loaded.add(code); return true; }
@@ -148,29 +148,6 @@ async function ensureLang(code) {
     console.warn("Translation failed for", code, e);
     return false;
   }
-}
-/* fills texts that exist only in English + Hindi for bn, ta, te, mr, gu, kn */
-async function fillNew(code) {
-  const objs = [...textObjs()].filter(o => o.en && !o[code]);
-  const keys = Object.keys(I18N.en).filter(k => !(I18N[code] && I18N[code][k]));
-  const texts = [...new Set([...objs.map(o => o.en), ...keys.map(k => I18N.en[k])])];
-  if (!texts.length) return true;
-  const lsKey = "i4c_fill_v1_" + code;
-  let map = null;
-  try { map = JSON.parse(localStorage.getItem(lsKey) || "null"); } catch (e) { /* ignore */ }
-  if (!map || texts.some(t => !(t in map))) {
-    try {
-      const r = await fetch("/api/translate", {method: "POST", headers: {"Content-Type": "application/json"},
-                                               body: JSON.stringify({lang: code, texts})});
-      const j = await r.json();
-      if (!j.ok) throw new Error("translate failed");
-      map = Object.fromEntries(texts.map((t, i) => [t, j.texts[i]]));
-      if (!j.partial) { try { localStorage.setItem(lsKey, JSON.stringify(map)); } catch (e) { /* ignore */ } }
-    } catch (e) { return false; }
-  }
-  objs.forEach(o => { o[code] = map[o.en] || o.en; });
-  keys.forEach(k => { if (!I18N[code]) I18N[code] = {}; I18N[code][k] = map[I18N.en[k]] || I18N.en[k]; });
-  return true;
 }
 
 /* ---------- 4. HELPERS ---------- */
@@ -238,14 +215,6 @@ function amountOption(options, text) {
   const k = v < 1000 ? "lt1k" : v <= 10000 ? "1k_10k" : v <= 100000 ? "10k_1l" : v <= 1000000 ? "1l_10l" : "gt10l";
   return options.find(o => o.key === k);
 }
-// age answers like "34", "३४"
-function ageOption(options, text) {
-  const m = norm(text).match(/\d+/);
-  if (!m) return null;
-  const v = parseInt(m[0], 10);
-  const k = v < 18 ? "u18" : v <= 25 ? "18_25" : v <= 40 ? "26_40" : v <= 60 ? "41_60" : "60p";
-  return options.find(o => o.key === k) || null;
-}
 // one place that turns typed / spoken text into an answer: {key, label} or null
 function matchAnswer(q, text) {
   if (q.type === "state") {
@@ -254,7 +223,6 @@ function matchAnswer(q, text) {
   }
   const m = numberOption(q.options, text)
          || (q.key === "loss_amount" && amountOption(q.options, text))
-         || (q.key === "age_band" && ageOption(q.options, text))
          || matchOption(q.options, text);
   return m ? {key: m.key, label: tx(m)} : null;
 }
@@ -262,21 +230,20 @@ function matchAnswer(q, text) {
 function fmtAnswer(k, v) {
   if (k === "state") return stateLabel(v);
   const q = QDEF[k], o = q && q.options && q.options.find(x => x.key === v);
-  return o ? tx(o) : (v === "na" ? "—" : v);
+  return o ? tx(o) : v;
 }
 
 function addMsg(text, who) {
   const d = document.createElement("div");
   d.className = "msg " + who; d.textContent = text;
   chatBox.appendChild(d); chatBox.scrollTop = chatBox.scrollHeight;
-  return d;
 }
 function clearOptions() { chatBox.querySelectorAll(".options").forEach(e => e.remove()); }
 function makeButtons(list, cls) {
   const box = document.createElement("div"); box.className = cls;
   list.forEach(o => {
     const b = document.createElement("button");
-    b.className = "option-btn" + (o.cls ? " " + o.cls : ""); b.textContent = o.label; b.onclick = o.onClick;
+    b.className = "option-btn"; b.textContent = o.label; b.onclick = o.onClick;
     box.appendChild(b);
   });
   return box;
@@ -310,9 +277,7 @@ function populateLangSelect() {
     const code = sel.value;
     sel.disabled = true;
     $("langStatus").textContent = T("loading_lang");
-    let ok = await ensureLang(code);
-    // the six hand-written languages only have the OLD texts; new texts are translated automatically
-    if (ok && LC.includes(code) && code !== "en" && code !== "hi") ok = (await fillNew(code)) ? true : "partial";
+    const ok = await ensureLang(code);
     sel.disabled = false;
     $("langStatus").textContent = "";
     if (!ok) { sel.value = lang; addMsg(T("lang_fail"), "bot"); return; }
@@ -356,9 +321,7 @@ function chooseMode(m) {
 }
 function nextStep() {
   step++;
-  // a question is skipped when its rule says so, or when it is already answered / filled by AI / skipped
-  while (step < QUESTIONS.length &&
-         ((QUESTIONS[step].skip && QUESTIONS[step].skip(answers)) || QUESTIONS[step].key in answers)) step++;
+  while (step < QUESTIONS.length && QUESTIONS[step].skip && QUESTIONS[step].skip(answers)) step++;
   if (step >= QUESTIONS.length) return finish();
   askQuestion(QUESTIONS[step]);
 }
@@ -366,110 +329,24 @@ function askQuestion(q) {
   const text = tx(q.q);
   addMsg(text, "bot");
   if (mode === "voice") return voiceTurn(q, text, 0);
-  const skipBtn = {label: "⏭ " + T("skip_btn"), cls: "skip-btn", onClick: skipQuestion};
-  if (q.type === "choice") showOptions([...q.options.map(o => ({label: tx(o), onClick: () => commit(o.key, tx(o))})), skipBtn]);
-  else if (q.type === "state") { showStateSelect(); showOptions([skipBtn]); }
-  else showOptions([skipBtn]);
-}
-/* safety rules: decided by code, never by the AI. Returns "distress", "complaint", "urgent" or null */
-function safetyKind(q, value) {
-  if (q.type === "text") {
-    const t = String(value);
-    if (DISTRESS_KW.some(k => hit(t, k))) return "distress";
-    if (COMPLAINT_KW.some(k => hit(t, k))) return "complaint";
-    return null;
-  }
-  if (q.key === "incident_when" && (value === "h24" || value === "d3")) return "urgent";
-  return null;
+  if (q.type === "choice") showOptions(q.options.map(o => ({label: tx(o), onClick: () => commit(o.key, tx(o))})));
+  if (q.type === "state") showStateSelect();
 }
 function commit(value, shown) {                        // an answer was given (button, typing or voice)
-  stopListening();
   clearOptions();
   $("vaChips").innerHTML = ""; $("vaHeard").textContent = "";
   addMsg(shown, "user");
-  const q = QUESTIONS[step];
-  answers[q.key] = value;
-  const kind = safetyKind(q, value);
-  if (kind) showNotice(kind);                          // the survey waits behind the popup
-  // after the description: AI fills the matching questions, which are then skipped
-  if (q.key === "details" && aiOn && String(value).trim().length >= 8) { aiPrefill(value).then(nextStep); return; }
+  answers[QUESTIONS[step].key] = value;
   nextStep();
 }
-function skipQuestion() {
-  stopListening();
-  clearOptions();
-  $("vaChips").innerHTML = ""; $("vaHeard").textContent = "";
-  addMsg("⏭ " + T("skip_btn"), "user");
-  answers[QUESTIONS[step].key] = "";                   // "" = skipped (the server saves it as empty)
-  nextStep();
-}
-const isSkip = (text, q) => {
-  const t = norm(text).trim();
-  if (!t) return false;
-  if (q.type === "text" && t.length > 25) return false; // a long text answer is never a skip command
-  return SKIP_KW.some(k => hit(t, k));
-};
-
-/* AI: read the description and fill the other questions */
-async function aiPrefill(text) {
-  busy = true;
-  const voice = mode === "voice" && VA.open;
-  if (voice) setVA("thinking", T("ai_thinking"));
-  const thinking = voice ? null : addMsg(T("ai_thinking"), "bot");
-  let got = {};
-  try {
-    const english = await translateToEnglish(text);
-    const r = await fetch("/api/ai/extract", {method: "POST", headers: {"Content-Type": "application/json"},
-                                               body: JSON.stringify({lang: "en", text: english})});
-    const j = await r.json();
-    if (j.ok) got = j.answers || {};
-  } catch (e) { /* AI not available: the normal questions continue */ }
-  if (thinking) thinking.remove();
-
-  const lines = [];
-  Object.keys(got).forEach(k => {
-    if (k in answers || !ORDER.includes(k)) return;
-    const o = QDEF[k] && QDEF[k].options && QDEF[k].options.find(x => x.key === got[k]);
-    if (!o) return;
-    answers[k] = o.key;
-    lines.push("• " + tx(LBL[k]) + ": " + tx(o));
-  });
-  if (answers.incident_when === "h24" || answers.incident_when === "d3") showNotice("urgent");
-  if (lines.length) {
-    addMsg(T("ai_filled") + "\n" + lines.join("\n"), "bot");
-    if (voice && !noticeOpen) { setVA("speaking", T("ai_filled")); await new Promise(r => setTimeout(r, 3000)); }
-  }
-  busy = false;
-}
-/* AI: understand one answer that the keyword matcher could not (returns an option key, "skip" or null) */
-async function aiInterpret(q, text) {
-  try {
-    const english = await translateToEnglish(text);
-    const r = await fetch("/api/ai/interpret", {method: "POST", headers: {"Content-Type": "application/json"},
-                                                 body: JSON.stringify({lang: "en", field: q.key, question: q.q.en, text: english})});
-    const j = await r.json();
-    return j.ok ? j.key : null;
-  } catch (e) { return null; }
-}
-async function handleTyped() {
+function handleTyped() {
   const text = input.value.trim();
-  if (busy || noticeOpen || !text || mode !== "text" || step < 0 || step >= QUESTIONS.length) return;
+  if (!text || mode !== "text" || step < 0 || step >= QUESTIONS.length) return;
   const q = QUESTIONS[step];
   input.value = "";
-  if (isSkip(text, q)) return skipQuestion();
   if (q.type === "text") return commit(text, text);
   const m = matchAnswer(q, text);
   if (m) return commit(m.key, m.label);
-  if (aiOn && q.type === "choice") {                   // keywords failed: let the AI understand the answer
-    busy = true;
-    const thinking = addMsg(T("ai_thinking"), "bot");
-    const r = await aiInterpret(q, text);
-    thinking.remove();
-    busy = false;
-    if (r === "skip") return skipQuestion();
-    const o = r && q.options.find(x => x.key === r);
-    if (o) return commit(o.key, tx(o));
-  }
   addMsg(text, "user"); addMsg(T("retry"), "bot");
 }
 sendBtn.onclick = handleTyped;
@@ -488,7 +365,7 @@ async function submitFeedback() {
   try {
     const r = await fetch("/api/submit", {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({mode, lang, answers, consent_at: consentAt})
+      body: JSON.stringify({mode, lang, answers})
     });
     const j = await r.json();
     if (!j.ok) throw new Error("save failed");
@@ -506,7 +383,7 @@ async function submitFeedback() {
 }
 function resetChat() {
   closeVoice(true);
-  chatBox.innerHTML = ""; mode = null; step = -1; answers = {}; busy = false;
+  chatBox.innerHTML = ""; mode = null; step = -1; answers = {};
   input.value = ""; input.disabled = true; sendBtn.disabled = true;
   input.placeholder = T("ph_text");
   showModeQuestion();
@@ -518,20 +395,12 @@ const VA = {open: false, done: false, run: 0, sttIdx: 0, warned: {}, audio: null
 let rec = null, audioCtx = null;
 let SRV_VOICE = {};                                    // language -> server voice (from /api/voices)
 fetch("/api/voices").then(r => r.json()).then(j => { SRV_VOICE = j; }).catch(() => {});
-fetch("/api/ai/status").then(r => r.json()).then(j => {   // is the AI helper switched on on the server?
-  aiOn = !!j.enabled;
-  if (noticeOpen && noticeKind === "start") $("noticeAi").style.display = aiOn ? "block" : "none";
-}).catch(() => {});
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 
 function getAC() {
   if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   return audioCtx;
-}
-function stopListening() {                             // ends a waiting voice turn and the microphone
-  VA.run++;
-  if (rec) { try { rec.abort(); } catch (e) { /* ignore */ } rec = null; }
 }
 function setVA(state, caption) {
   const el = $("voiceOverlay");
@@ -716,24 +585,19 @@ function showVoiceQuestionChips(q) {
     const sel = makeStateSelect(s => commit(s[0], stateName(s)));
     sel.style.maxWidth = "260px";
     c.appendChild(sel);
-  } else if (q.type === "choice" && q.options) {
-    q.options.forEach(o => {
-      const b = document.createElement("button");
-      b.className = "option-btn";
-      b.textContent = tx(o);
-      b.onclick = () => commit(o.key, tx(o));          // tapping is a shortcut; voice is the main path
-      c.appendChild(b);
-    });
+    return;
   }
-  const sk = document.createElement("button");         // Skip button on every question
-  sk.className = "option-btn skip-btn";
-  sk.textContent = "⏭ " + T("skip_btn");
-  sk.onclick = skipQuestion;
-  c.appendChild(sk);
+  if (q.type !== "choice" || !q.options) return;
+  q.options.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "option-btn";
+    b.textContent = tx(o);
+    b.onclick = () => commit(o.key, tx(o));            // tapping is a shortcut; voice is the main path
+    c.appendChild(b);
+  });
 }
 
 async function voiceTurn(q, text, tries) {
-  if (noticeOpen) return;                              // the robot stays quiet while a popup is open
   const my = ++VA.run;
   $("vaHeard").textContent = "";
   setVA("speaking", text);
@@ -756,17 +620,7 @@ async function voiceTurn(q, text, tries) {
   }
 
   let ans = null;
-  if (heard) {
-    if (isSkip(heard, q)) return skipQuestion();       // spoken "skip", "छोड़ो", "don't know" ...
-    ans = q.type === "text" ? {key: heard, label: heard} : matchAnswer(q, heard);
-    if (!ans && aiOn && q.type === "choice") {         // keywords failed: AI understands the spoken answer
-      const r = await aiInterpret(q, heard);
-      if (!isCurrent(my)) return;
-      if (r === "skip") return skipQuestion();
-      const o = r && q.options.find(x => x.key === r);
-      if (o) ans = {key: o.key, label: tx(o)};
-    }
-  }
+  if (heard) ans = q.type === "text" ? {key: heard, label: heard} : matchAnswer(q, heard);
   if (ans) return commit(ans.key, ans.label);
 
   if (tries >= 2) {                                    // 3 failed tries
@@ -795,9 +649,6 @@ function showVoiceChoices(q, text) {                   // last help: tap instead
       c.appendChild(b);
     });
   }
-  const sk = document.createElement("button");
-  sk.className = "option-btn skip-btn"; sk.textContent = "⏭ " + T("skip_btn"); sk.onclick = skipQuestion;
-  c.appendChild(sk);
   c.appendChild(again);
 }
 /* end of voice session: thank you + unique number */
@@ -894,7 +745,7 @@ const TABLE_KEYS = ORDER.filter(k => k !== "name");
 const LONG_KEYS = ["details", "difficulties", "improvements"];
 function renderTable(d) {
   const rows = d.sample ? [] : d.rows;
-  const heads = [T("th_ref"), ...TABLE_KEYS.map(k => tx(LBL[k])), T("th_date")];   // no name column: survey is anonymous
+  const heads = [T("th_ref"), tx(LBL.name), ...TABLE_KEYS.map(k => tx(LBL[k])), T("th_date")];
   $("peopleHead").innerHTML = heads.map(h => `<th>${esc(h)}</th>`).join("");
   if (!rows.length) {
     $("peopleBody").innerHTML = `<tr><td colspan="${heads.length}">${esc(T("no_rows"))}</td></tr>`;
@@ -905,7 +756,7 @@ function renderTable(d) {
       const v = r.a[k];
       return `<td${LONG_KEYS.includes(k) ? ' class="long"' : ""}>${v ? esc(fmtAnswer(k, v)) : "—"}</td>`;
     }).join("");
-    return `<tr><td>${esc(r.ref)}</td>${cells}<td>${esc(r.date)}</td></tr>`;
+    return `<tr><td>${esc(r.ref)}</td><td>${esc(r.name)}</td>${cells}<td>${esc(r.date)}</td></tr>`;
   }).join("");
 }
 
@@ -925,6 +776,11 @@ $("toggleBtn").onclick = () => showPage(currentPage === "chat" ? "home" : "chat"
 /* ---------- 9b. ONE-TIME WARM-UP (run in the browser console, F12) ----------
    await prewarmAll()    -> translates all languages and saves them on the server
    await prewarmVoice()  -> generates the robot's audio for all questions (saved on the server) */
+// window.prewarmAll = async function () {
+//   for (const l of LANG_LIST) { console.log("translating", l.en, await ensureLang(l.code)); }
+//   console.log("done");
+// };
+
 window.prewarmAll = async function () {
   const bad = [];
   for (const l of LANG_LIST) {
@@ -953,67 +809,10 @@ window.prewarmVoice = async function () {
   console.log("done");
 };
 
-/* ---------- 9c. NOTICE / HELP POPUPS (feedback is not a complaint) ---------- */
-
-const NOTICE_KINDS = {
-  start:     {title: "notice_title",   text: "notice_text",   ok: "notice_ok", consent: true},
-  urgent:    {title: "urgent_title",   text: "urgent_text",   ok: "back_btn"},
-  complaint: {title: "help_title",     text: "help_text",     ok: "back_btn"},
-  distress:  {title: "distress_title", text: "distress_text", ok: "back_btn", distress: true}
-};
-function showNotice(kind) {
-  noticeKind = NOTICE_KINDS[kind] ? kind : "start";
-  const K = NOTICE_KINDS[noticeKind];
-  noticeOpen = true;
-  $("noticeTitle").dataset.i18n = K.title;
-  $("noticeTextP").dataset.i18n = K.text;
-  $("noticeOk").dataset.i18n = K.ok;
-  const needConsent = !!K.consent && !consentGiven;
-  $("noticeConsentRow").style.display = needConsent ? "flex" : "none";
-  $("noticeConsent").checked = false;
-  $("noticeOk").disabled = needConsent;
-  $("noticeDistress").style.display = K.distress ? "block" : "none";
-  $("noticeAi").style.display = (aiOn && K.consent) ? "block" : "none";
-  $("noticeModal").querySelectorAll("[data-i18n]").forEach(el => { el.textContent = T(el.dataset.i18n); });
-  $("noticePhone").textContent = COMPLAINT.phone;
-  $("noticePhone").href = "tel:" + COMPLAINT.phone;
-  $("noticeWeb").textContent = COMPLAINT.url;
-  $("noticeWeb").href = COMPLAINT.url;
-  if (COMPLAINT.email) {
-    $("noticeEmail").textContent = COMPLAINT.email;
-    $("noticeEmail").href = "mailto:" + COMPLAINT.email;
-    $("noticeEmailRow").style.display = "block";
-  } else {
-    $("noticeEmailRow").style.display = "none";
-  }
-  const ms = $("noticeLang");                          // language choice inside the popup
-  ms.innerHTML = $("langSelect").innerHTML;
-  ms.value = lang;
-  ms.onchange = () => {
-    $("langSelect").value = ms.value;
-    Promise.resolve($("langSelect").onchange()).then(() => {
-      ms.value = lang;
-      showNotice(noticeKind);                          // redraw the popup in the new language
-    });
-  };
-  $("noticeModal").classList.add("open");
-}
-$("noticeConsent").onchange = () => { $("noticeOk").disabled = !$("noticeConsent").checked; };
-$("noticeOk").onclick = () => {
-  if (noticeKind === "start" && !consentGiven) { consentGiven = true; consentAt = new Date().toISOString(); }
-  $("noticeModal").classList.remove("open");
-  noticeOpen = false;
-  if (mode === "voice" && VA.open && step >= 0 && step < QUESTIONS.length)
-    voiceTurn(QUESTIONS[step], tx(QUESTIONS[step].q), 0);    // the robot continues with the waiting question
-};
-$("helplineBox").onclick = () => showNotice("complaint");
-$("helpBtn").onclick = () => showNotice("complaint");
-
 /* ---------- 10. START ---------- */
 if (window.Chart) Chart.defaults.font.family = '"Segoe UI","Nirmala UI","Noto Sans Devanagari",Arial,sans-serif';
 populateLangSelect();
 applyLang();
 showPage("chat");   // the feedback chatbot opens first
-showNotice("start");  // consent + "feedback, not complaint" popup
 
 })();

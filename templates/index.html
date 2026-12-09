@@ -30,13 +30,13 @@
     </header>
 
     <div class="subbar">
-        <button id="helpBtn" class="bubble help-btn" data-i18n="help_btn"></button>
+        <button id="toggleBtn" class="bubble"></button>
         <div class="helpline-inline" data-i18n="helpline"></div>
     </div>
 
     <div class="layout">
         <main>
-            <!-- DASHBOARD -->
+            <!-- DASHBOARD (View Analysis) -->
             <section id="page-home" class="page">
                 <h2 data-i18n="home_title"></h2>
                 <div id="sampleNote" class="note" data-i18n="sample_note"></div>
@@ -56,6 +56,7 @@
                     <div class="chart-box small"><canvas id="typeChart"></canvas></div>
                 </div>
 
+                <!-- one chart per multiple-choice question is created here by script.js -->
                 <div id="extraCharts"></div>
 
                 <div class="panel">
@@ -74,7 +75,7 @@
                 </div>
             </section>
 
-            <!-- CHATBOT -->
+            <!-- CHATBOT (opens first) -->
             <section id="page-chat" class="page active">
                 <div class="chat-container">
                     <div class="chat-header">
@@ -94,35 +95,7 @@
 
     <footer data-i18n="footer"></footer>
 
-    <!-- NOTICE / HELP POPUP -->
-    <div id="noticeModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
-        <div class="modal-card">
-            <div class="modal-top">
-                <img id="noticeLogo" class="modal-logo"
-                     src="{{ url_for('static', filename='i4c-logo.png') }}"
-                     alt="I4C" onerror="this.style.display='none'">
-                <select id="noticeLang" aria-label="Select language"></select>
-            </div>
-            <h2 id="noticeTitle" data-i18n="notice_title"></h2>
-            <p id="noticeTextP" data-i18n="notice_text"></p>
-            <div class="notice-box">
-                <div><span data-i18n="notice_call"></span> <a id="noticePhone" class="notice-big"></a></div>
-                <div><span data-i18n="notice_web"></span> <a id="noticeWeb" target="_blank" rel="noopener"></a></div>
-                <div id="noticeEmailRow"><span data-i18n="notice_email"></span> <a id="noticeEmail"></a></div>
-            </div>
-            <div id="noticeDistress" class="notice-box distress" style="display:none">
-                <div><span data-i18n="distress_label"></span> <a href="tel:14416" class="notice-big">14416</a></div>
-                <div><span data-i18n="emergency_label"></span> <a href="tel:112" class="notice-big">112</a></div>
-            </div>
-            <label id="noticeConsentRow" class="consent-row">
-                <input type="checkbox" id="noticeConsent"><span data-i18n="consent_label"></span>
-            </label>
-            <p id="noticeAi" class="notice-ai" data-i18n="ai_privacy" style="display:none"></p>
-            <button id="noticeOk" class="bubble" data-i18n="notice_ok" disabled></button>
-        </div>
-    </div>
-
-    <!-- VOICE ASSISTANT -->
+    <!-- VOICE ASSISTANT POPUP (transparent background + robot) -->
     <div id="voiceOverlay" class="va" aria-hidden="true">
         <button id="vaClose" class="va-close" aria-label="Close">✕</button>
 
@@ -165,6 +138,7 @@
     </div>
 
     <script>
+    /* shows any JavaScript error as a red box at the bottom of the page */
     window.__fatal = function (msg) {
         var b = document.getElementById("fatalErr");
         if (!b) {
