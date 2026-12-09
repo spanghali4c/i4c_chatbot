@@ -1,7 +1,7 @@
-venv/
 .venv/
 __pycache__/
 *.pyc
-feedback.db
-tts_cache/
 .env
+translations_cache.json
+tts_cache/
+*.log

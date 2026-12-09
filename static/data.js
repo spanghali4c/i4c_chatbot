@@ -192,10 +192,126 @@ const QDEF = {
 };
 
 /* order in which the chatbot asks the questions */
-const ORDER = ["name","state","details","fraud_type","platform","contacted_first","shared_info","money_lost",
- "loss_amount","payment_method","incident_time","bank_contacted","reported","hours_to_report","ack_received",
- "update_received","recovered","complaint_ease","satisfaction","guidance_proper","info_clear","knew_where",
- "language_difficulty","accessible","taken_seriously","recommend","want_guidance","difficulties","improvements"];
+/* ===== FEEDBACK SURVEY (journey levels L0-L10). New texts: English + Hindi; other languages are auto-translated ===== */
+const bi = (en, hi) => ({en, hi});
+const op = (key, en, hi, kw = [], p) => (p ? {key, en, hi, kw, p} : {key, en, hi, kw});
+const otherOp = () => ({key:"other", ...OTHER, kw:OTHER_KW});
+
+const AGE_O = [
+ op("u18","Below 18","18 वर्ष से कम"), op("18_25","18 – 25","18 – 25"), op("26_40","26 – 40","26 – 40"),
+ op("41_60","41 – 60","41 – 60"), op("60p","Above 60","60 से अधिक"), NA];
+const LIT_O = [
+ op("high","Very comfortable","बहुत सहज",["very","बहुत"]),
+ op("some","Somewhat comfortable","थोड़ा-बहुत सहज",["some","little","थोड़ा","कुछ"],2),
+ op("low","Not comfortable","सहज नहीं",["not","hard","difficult","नहीं","मुश्किल","कठिन"],3)];
+const WHEN_O = [
+ op("h24","In the last 24 hours","पिछले 24 घंटे में",["today","just now","abhi","few hours","आज","अभी","घंटे"]),
+ op("d3","1 to 3 days ago","1 से 3 दिन पहले",["yesterday","two days","three days","कल","परसों"],2),
+ op("d30","4 days to 1 month ago","4 दिन से 1 महीने पहले",["week","a month","one month","हफ्ते","सप्ताह"],2),
+ op("m6","1 to 6 months ago","1 से 6 महीने पहले",["months","six months","महीनों","छह महीने"],3),
+ op("older","More than 6 months ago","6 महीने से भी पहले",["year","years","long ago","साल","पुरानी"],4)];
+const FIRST_O = [
+ op("bank","Bank or payment app","बैंक या पेमेंट ऐप",["bank","payment","upi","बैंक","पेमेंट"]),
+ op("helpline","1930 helpline","1930 हेल्पलाइन",["1930","helpline","हेल्पलाइन"]),
+ op("portal","Online portal (cybercrime.gov.in)","ऑनलाइन पोर्टल (cybercrime.gov.in)",["portal","cybercrime","website","पोर्टल","वेबसाइट"]),
+ op("police","Police station","पुलिस थाना",["police","thana","पुलिस","थाना"]),
+ op("family","Family or friends","परिवार या दोस्त",["family","friend","परिवार","दोस्त"]),
+ op("none","No one yet","अभी किसी से नहीं",["no one","nobody","none","कोई नहीं","किसी से नहीं"],2)];
+const ACC_O = [
+ op("none","No problem","कोई समस्या नहीं",["no problem","none","fine","कोई समस्या नहीं","ठीक"],2),
+ op("noconnect","Call did not connect","कॉल नहीं लगी",["connect","busy","कॉल नहीं","नहीं लगी"]),
+ op("wait","Waited too long","बहुत इंतज़ार करना पड़ा",["wait","long","इंतज़ार","इंतजार"]),
+ op("language","Language problem","भाषा की समस्या",["language","bhasha","भाषा"]),
+ op("portal","Website or portal error","वेबसाइट या पोर्टल में खराबी",["website","portal","error","not working","वेबसाइट","पोर्टल"]),
+ op("nowhere","Did not know where to go","कहाँ जाएँ, यह मालूम ही नहीं था",["where to go","nowhere","कहाँ जाएँ"]),
+ otherOp()];
+const FIRS_O = [
+ op("yes","Yes, FIR registered","हाँ, FIR दर्ज हुई",["yes","registered","हाँ","हां"]),
+ op("no","No, FIR not registered","नहीं, FIR दर्ज नहीं हुई",["no","not","नहीं"],2),
+ op("pending","Still in process","अभी प्रक्रिया में है",["process","pending","waiting","प्रक्रिया"],3),
+ op("unknown","I was not told","मुझे बताया नहीं गया",["not told","बताया नहीं"],4)];
+const FIRP_O = [
+ op("none","No problem","कोई समस्या नहीं",["no problem","none","fine","कोई समस्या नहीं"],2),
+ op("delay","Long delay","बहुत देरी",["delay","late","देरी"]),
+ op("documents","Too many documents asked","बहुत सारे दस्तावेज़ माँगे गए",["document","papers","दस्तावेज","कागज"]),
+ op("visits","Asked to visit again and again","बार-बार बुलाया गया",["again","repeated","visit","बार-बार","बार बार"]),
+ op("money","Asked for money","पैसे की माँग की गई",["money","bribe","पैसे","रिश्वत"],3),
+ op("rude","Rude or blaming behaviour","बुरा या दोष देने वाला व्यवहार",["rude","blame","behaviour","behavior","बुरा","व्यवहार"]),
+ otherOp()];
+const FRZ_O = [
+ op("fz_hours","Yes, within a few hours","हाँ, कुछ घंटों में",["hours","घंटे","घंटों"]),
+ op("fz_days","Yes, but after days","हाँ, पर कई दिनों बाद",["days","दिन","दिनों"]),
+ op("fz_no","No, it was not frozen","नहीं, फ्रीज़ नहीं हुआ",["no","not","नहीं"],2),
+ op("fz_unknown","I was not told","मुझे बताया नहीं गया",["not told","बताया नहीं"],3)];
+const BRES_O = [
+ op("good","Helpful and quick","मददगार और तेज़",["helpful","quick","good","मददगार","अच्छा"]),
+ op("slow","Slow","धीमा",["slow","late","धीमा","देर"]),
+ op("none","No response","कोई जवाब नहीं मिला",["no response","no reply","nothing","जवाब नहीं"],2),
+ op("refused","Refused to help or refund","मदद या रिफंड से मना किया",["refuse","refused","मना"],3)];
+const PACT_O = [
+ op("done","Yes, and it was blocked","हाँ, और ब्लॉक हो गया",["blocked","done","ब्लॉक","हो गया"]),
+ op("noresp","Yes, but no response","हाँ, पर कोई जवाब नहीं मिला",["no response","no reply","जवाब नहीं"],2),
+ op("notasked","No, I did not ask","नहीं, मैंने नहीं कहा",["no","did not","नहीं"],3)];
+const OFFR_O = [
+ op("quick","Yes, quickly","हाँ, जल्दी",["quick","fast","जल्दी"]),
+ op("late","Yes, after a long time","हाँ, काफ़ी देर बाद",["late","long","देर"],2),
+ op("none","No response","कोई जवाब नहीं",["no response","no reply","जवाब नहीं"],3),
+ op("never","I did not ask for an update","मैंने अपडेट माँगा ही नहीं",["did not ask","never","नहीं माँगा"],4)];
+const REF_O = [
+ op("w1","Within a week","एक हफ्ते में",["week","हफ्ते","सप्ताह"]),
+ op("w4","1 to 4 weeks","1 से 4 हफ्ते",["weeks","हफ्तों"],2),
+ op("m1","More than a month","एक महीने से ज़्यादा",["month","महीने"],3),
+ op("wait","Still waiting","अभी भी इंतज़ार",["waiting","still","अभी भी"],4)];
+const IMP_O = [
+ op("none","Not much","ज़्यादा नहीं",["not much","little","ज़्यादा नहीं"]),
+ op("stress","Stress, worry or sleep problems","तनाव, चिंता या नींद की समस्या",["stress","worry","anxiety","sleep","तनाव","चिंता","नींद"]),
+ op("workfamily","Problems at work or in the family","काम या परिवार में परेशानी",["work","job","family","काम","परिवार"]),
+ op("stigma","Embarrassment or fear of what people think","शर्मिंदगी या लोगों की राय का डर",["embarrass","shame","people","शर्म","लोग"]),
+ otherOp(), NA];
+const NEW_OPT_LISTS = [AGE_O, LIT_O, WHEN_O, FIRST_O, ACC_O, FIRS_O, FIRP_O, FRZ_O, BRES_O, PACT_O, OFFR_O, REF_O, IMP_O];
+
+/* skip rules: a question is not asked when its rule returns true */
+const anyReportOnly = a => a.reported !== "yes" && a.police_approached !== "yes";
+const policeOnly    = a => a.police_approached !== "yes";
+const bankOnly      = a => a.bank_contacted !== "yes";
+const platformOnly  = a => !["social","phishing","digital_arrest"].includes(a.fraud_type);
+const refundOnly    = a => !["yes","partial"].includes(a.recovered);
+
+Object.assign(QDEF, {
+ age_band:{type:"choice", options:AGE_O, q:bi("Which age group are you in?","आप किस आयु वर्ग में हैं?")},
+ digital_literacy:{type:"choice", options:LIT_O, q:bi("How comfortable are you with using phone apps and the internet?","फोन ऐप और इंटरनेट इस्तेमाल करने में आप कितने सहज हैं?")},
+ incident_when:{type:"choice", options:WHEN_O, q:bi("When did the incident happen?","यह घटना कब हुई थी?")},
+ first_contact:{type:"choice", options:FIRST_O, q:bi("After you realised it was fraud, whom did you contact first?","जब आपको पता चला कि धोखाधड़ी हुई है, तो आपने सबसे पहले किससे संपर्क किया?")},
+ police_approached:{type:"choice", options:YESNO, q:bi("Did you go to a police station about this?","क्या आप इस बारे में पुलिस थाने गए?")},
+ access_problem:{type:"choice", options:ACC_O, skip:anyReportOnly, q:bi("Did you face any problem in reaching 1930, the online portal or the police?","क्या 1930, ऑनलाइन पोर्टल या पुलिस तक पहुँचने में आपको कोई समस्या हुई?")},
+ fir_status:{type:"choice", options:FIRS_O, skip:policeOnly, q:bi("Was your complaint converted into an FIR?","क्या आपकी शिकायत को FIR में दर्ज किया गया?")},
+ fir_problem:{type:"choice", options:FIRP_O, skip:policeOnly, q:bi("At the police station, did you face any of these problems?","पुलिस थाने में क्या आपको इनमें से कोई समस्या हुई?")},
+ bank_freeze:{type:"choice", options:FRZ_O, skip:bankOnly, q:bi("Did the bank freeze or hold the money?","क्या बैंक ने पैसा फ्रीज़ या होल्ड किया?")},
+ bank_response:{type:"choice", options:BRES_O, skip:bankOnly, q:bi("How was the bank's response?","बैंक का रिस्पॉन्स कैसा रहा?")},
+ platform_action:{type:"choice", options:PACT_O, skip:platformOnly, q:bi("Did you ask the platform or telecom company (for example WhatsApp, Instagram or your SIM company) to block the account or number?","क्या आपने प्लेटफ़ॉर्म या टेलीकॉम कंपनी (जैसे WhatsApp, Instagram या सिम कंपनी) से अकाउंट या नंबर ब्लॉक करने को कहा?")},
+ officer_responsive:{type:"choice", options:OFFR_O, skip:anyReportOnly, q:bi("When you asked for an update, did the helpline or officer respond?","जब आपने अपडेट माँगा, तो हेल्पलाइन या अधिकारी ने जवाब दिया?")},
+ refund_delay:{type:"choice", options:REF_O, skip:refundOnly, q:bi("How long did the refund take?","रिफंड मिलने में कितना समय लगा?")},
+ impact:{type:"choice", options:IMP_O, q:bi("Apart from money, how has this affected you? Choose what fits best, or skip.","पैसों के अलावा, इसका आप पर क्या असर पड़ा? जो सबसे ठीक बैठे चुनें, या छोड़ दें।")},
+ repeat_contact:{type:"choice", options:YESNO, q:bi("Did the fraudsters contact you again after the incident?","क्या घटना के बाद धोखेबाज़ों ने आपसे दोबारा संपर्क किया?")}
+});
+
+/* changes to old questions */
+QDEF.update_received.skip = anyReportOnly;
+QDEF.taken_seriously.skip = anyReportOnly;
+QDEF.satisfaction.skip    = anyReportOnly;
+Object.assign(QDEF.details.q, {
+ en:"Please tell us briefly what happened and how you felt, in your own words. This is optional. Do not write phone numbers, OTP, PIN, passwords or card numbers.",
+ hi:"कृपया अपने शब्दों में संक्षेप में बताएं कि क्या हुआ और आपको कैसा लगा। यह वैकल्पिक है। फोन नंबर, OTP, PIN, पासवर्ड या कार्ड नंबर न लिखें।"});
+["bn","ta","te","mr","gu","kn"].forEach(c => delete QDEF.details.q[c]);   // re-translated automatically
+
+/* order in which the chatbot asks the questions (name is no longer asked: anonymous by default) */
+const ORDER = ["state","age_band","digital_literacy","details",
+ "fraud_type","platform","shared_info","money_lost","loss_amount","incident_when",
+ "first_contact","knew_where","bank_contacted","reported","police_approached",
+ "hours_to_report","access_problem","complaint_ease","ack_received","info_clear",
+ "fir_status","fir_problem","bank_freeze","bank_response","platform_action",
+ "update_received","officer_responsive","taken_seriously","recovered","refund_delay",
+ "impact","repeat_contact","satisfaction","recommend","want_guidance","difficulties","improvements"];
 const QUESTIONS = ORDER.map(k => ({key:k, ...QDEF[k]}));
 
 /* Short labels: used in the final summary, chart titles and table columns */
@@ -230,13 +346,21 @@ const LBL = {
  difficulties:mk(["Difficulties faced","आई कठिनाइयाँ","অসুবিধাগুলি","எதிர்கொண்ட சிரமங்கள்","ఎదురైన ఇబ్బందులు","आलेल्या अडचणी","પડેલી મુશ્કેલીઓ","ಎದುರಾದ ತೊಂದರೆಗಳು"]),
  improvements:mk(["Suggestions","सुझाव","পরামর্শ","பரிந்துரைகள்","సూచనలు","सूचना","સૂચનો","ಸಲಹೆಗಳು"])
 };
-
+Object.assign(LBL, {
+ age_band:bi("Age group","आयु वर्ग"), digital_literacy:bi("Comfort with phone and internet","फोन और इंटरनेट में सहजता"),
+ incident_when:bi("When it happened","कब हुआ"), first_contact:bi("First contacted","सबसे पहले संपर्क"),
+ police_approached:bi("Went to police station","पुलिस थाने गए"), access_problem:bi("Problem reaching 1930 / portal / police","1930 / पोर्टल / पुलिस तक पहुँचने में समस्या"),
+ fir_status:bi("Converted to FIR","FIR दर्ज हुई"), fir_problem:bi("Problem at police station","थाने में समस्या"),
+ bank_freeze:bi("Bank freeze or hold","बैंक फ्रीज़ / होल्ड"), bank_response:bi("Bank response","बैंक का रिस्पॉन्स"),
+ platform_action:bi("Platform / telecom action","प्लेटफ़ॉर्म / टेलीकॉम कार्रवाई"), officer_responsive:bi("Helpline / officer response","हेल्पलाइन / अधिकारी का जवाब"),
+ refund_delay:bi("Time to refund","रिफंड में लगा समय"), impact:bi("Impact on life","जीवन पर असर"),
+ repeat_contact:bi("Fraudsters contacted again","धोखेबाज़ों ने दोबारा संपर्क किया")
+});
 /* questions shown as ONE Yes / No chart on the dashboard */
-const YN_KEYS = ["contacted_first","money_lost","bank_contacted","reported","ack_received","update_received",
- "guidance_proper","info_clear","knew_where","language_difficulty","accessible","taken_seriously","recommend","want_guidance"];
-/* questions shown as their own chart (money recovery first) */
-const CHART_KEYS = ["recovered","hours_to_report","platform","loss_amount","payment_method",
- "complaint_ease","satisfaction","shared_info"];
+const YN_KEYS = ["money_lost","bank_contacted","reported","police_approached","ack_received","update_received",
+ "info_clear","knew_where","taken_seriously","repeat_contact","recommend","want_guidance"];
+const CHART_KEYS = ["recovered","hours_to_report","incident_when","platform","loss_amount","access_problem",
+ "fir_problem","bank_response","impact","complaint_ease","satisfaction","shared_info"];
 const PIE_KEYS = ["recovered","shared_info","payment_method","complaint_ease"];
 
 /* ---------- 5. DATA: screen texts ---------- */
@@ -409,3 +533,33 @@ const EXTRA = {
      th_ref:"ಪ್ರತಿಕ್ರಿಯೆ ಸಂಖ್ಯೆ", th_date:"ದಿನಾಂಕ ಮತ್ತು ಸಮಯ", no_rows:"ಇನ್ನೂ ಪ್ರತಿಕ್ರಿಯೆ ಇಲ್ಲ."}
 };
 Object.keys(EXTRA).forEach(c => Object.assign(I18N[c], EXTRA[c]));
+
+/* ---------- 9. SAFETY WORDS (rules decide, not the AI) ---------- */
+const DISTRESS_KW = ["suicide","kill myself","end my life","want to die","self harm","self-harm",
+ "खुदकुशी","आत्महत्या","जान दे","मरना चाहता","मरना चाहती","जीना नहीं","আত্মহত্যা","தற்கொலை","ఆత్మహత్య","આત્મહત્યા","ಆತ್ಮಹತ್ಯೆ"];
+const COMPLAINT_KW = ["how to complain","how to report","where to report","want to complain","want to file",
+ "file a complaint","file complaint","register complaint","complaint karna","report karna","fir kaise","fir karna",
+ "शिकायत कैसे","शिकायत करनी","शिकायत दर्ज करनी","रिपोर्ट कैसे","रिपोर्ट करना है"];
+
+/* ---------- 10. TEXTS FOR THE HELP POPUPS (English + Hindi; others auto-translated) ---------- */
+const EXTRA3 = {
+ en:{help_btn:"Want to file a complaint?", back_btn:"Back to survey",
+     urgent_title:"Happened in the last few hours? Call 1930 now",
+     urgent_text:"If you have not reported yet, call 1930 or report on cybercrime.gov.in now. Quick reporting gives the best chance of stopping the money. You can finish this survey afterwards.",
+     help_title:"This chatbot only takes feedback",
+     help_text:"It cannot register a complaint. To file a complaint, use any of these:",
+     distress_title:"You are not alone",
+     distress_text:"I am sorry you are going through this. If you feel very low or unsafe, please talk to someone right now:",
+     distress_label:"Free mental health support (Tele-MANAS):", emergency_label:"Emergency:",
+     consent_label:"I understand this is a feedback survey, not a complaint, and I agree to take part. I can skip any question or stop at any time."},
+ hi:{help_btn:"शिकायत दर्ज करनी है?", back_btn:"सर्वे पर वापस जाएँ",
+     urgent_title:"कुछ घंटे पहले हुआ? अभी 1930 पर कॉल करें",
+     urgent_text:"अगर आपने अभी तक रिपोर्ट नहीं किया है, तो अभी 1930 पर कॉल करें या cybercrime.gov.in पर रिपोर्ट करें। जल्दी रिपोर्ट करने पर पैसा रोकने की सबसे अच्छी संभावना होती है। यह सर्वे आप बाद में भी पूरा कर सकते हैं।",
+     help_title:"यह चैटबॉट केवल फीडबैक लेता है",
+     help_text:"यह शिकायत दर्ज नहीं कर सकता। शिकायत दर्ज करने के लिए इनमें से किसी का उपयोग करें:",
+     distress_title:"आप अकेले नहीं हैं",
+     distress_text:"आप जिस स्थिति से गुज़र रहे हैं, उसके लिए मुझे खेद है। यदि आप बहुत उदास या असुरक्षित महसूस कर रहे हैं, तो कृपया अभी किसी से बात करें:",
+     distress_label:"निःशुल्क मानसिक स्वास्थ्य सहायता (टेली-मानस):", emergency_label:"आपातकाल:",
+     consent_label:"मैं समझता/समझती हूँ कि यह फीडबैक सर्वे है, शिकायत नहीं, और मैं भाग लेने के लिए सहमत हूँ। मैं किसी भी प्रश्न को छोड़ सकता/सकती हूँ या कभी भी रुक सकता/सकती हूँ।"}
+};
+Object.keys(EXTRA3).forEach(c => Object.assign(I18N[c], EXTRA3[c]));

@@ -3,5 +3,3 @@ deep-translator
 gTTS
 gunicorn
 psycopg2-binary
-gunicorn
-psycopg2-binary
